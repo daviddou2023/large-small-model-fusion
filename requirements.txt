@@ -1,0 +1,7 @@
+# Python 3.12. The project venv currently inherits these packages from the
+# existing local Python 3.12 installation; versions are recorded at runtime.
+torch
+transformers
+numpy
+huggingface_hub
+safetensors
