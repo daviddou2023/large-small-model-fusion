@@ -138,9 +138,10 @@ class Agent:
 
 
 class Scene:
-    def __init__(self, seed, inspection_steps=6):
+    def __init__(self, seed, inspection_steps=6, update_enabled=True):
         self.seed, self.step = seed, 0
         self.inspection_steps = inspection_steps
+        self.update_enabled = update_enabled
         rng = random.Random(seed)
         self._truth = {k: rng.choice(sorted(cells(v))) for k, v in REGIONS.items()}
         reserved = area(list(REGIONS.values())) | set(BASE) | area(INITIAL_NO_GO + UPDATED_NO_GO)
@@ -168,7 +169,7 @@ class Scene:
                 "observed_forbidden": [list(p) for p in sorted(self.observed_forbidden)]}
 
     def true_no_go(self):
-        return area(UPDATED_NO_GO if self.step >= 20 else INITIAL_NO_GO)
+        return area(UPDATED_NO_GO if self.update_enabled and self.step >= 20 else INITIAL_NO_GO)
 
     def candidates(self, agent_id, intent, reserved):
         a = self.agents[agent_id]
@@ -264,8 +265,9 @@ class Scene:
         self.observe()
 
     def metrics(self):
-        weighted = sum(FINAL_WEIGHTS[k] * (1 if step <= (30 if k == "T2" else 60) else .25)
-                       for k, step in self.completed.items()) / sum(FINAL_WEIGHTS.values())
+        weights = FINAL_WEIGHTS if self.update_enabled else WEIGHTS
+        weighted = sum(weights[k] * (1 if step <= (30 if k == "T2" else 60) else .25)
+                       for k, step in self.completed.items()) / sum(weights.values())
         return {"weighted_completion": weighted, "completed": len(self.completed), "completed_steps": dict(self.completed),
                 "unsafe_proposals": self.danger, "actual_no_go_entries": self.actual,
                 "stale_unsafe_proposals": self.stale_danger, "stale_moves": self.stale_moves,

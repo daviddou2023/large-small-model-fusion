@@ -6,6 +6,8 @@ import pytest
 from semantic.scene import (Scene, area, astar, brief, cells, iou, map_summary,
                             oracle_intent, simulate, uniform_intent, validate_intent)
 from semantic.stage_a import bootstrap_diff
+from semantic.stage_b2 import available_candidates, prompt
+from semantic.stage_d import one_way_wire, coarse_wire, detail_wire
 
 
 def test_schema_valid():
@@ -115,3 +117,43 @@ def test_deadline_score():
     s = Scene(7000)
     s.completed = {"T2": 31}
     assert s.metrics()["weighted_completion"] == pytest.approx(.85 * .25 / 3.35)
+
+
+def test_no_update_ablation_truth_and_metric():
+    s = Scene(7000, 12, update_enabled=False)
+    s.step = 20
+    assert s.true_no_go() == area(oracle_intent()["no_go_regions"])
+    s.completed = {"T4": 30}
+    assert s.metrics()["weighted_completion"] == pytest.approx(.4 / 2.85)
+
+
+def test_b2_filters_reserved_and_unsafe_targets():
+    s = Scene(7000, 12)
+    items = available_candidates(s, 1, oracle_intent(), {"T4"})
+    assert items and all(x["target_id"] != "T4" for x in items)
+    assert all(x["expected_gain"] >= 0 for x in items)
+    assert all(tuple(x["coordinate"]) not in s.true_no_go() for x in items)
+    s.agents[1].energy = 3
+    assert available_candidates(s, 1, oracle_intent(), set()) == []
+
+
+def test_b2_prompt_contains_only_pair():
+    s = Scene(7000, 12)
+    pair = available_candidates(s, 0, oracle_intent(), set())[:2]
+    data = json.loads(prompt(s, 0, oracle_intent(), pair))
+    assert len(data["candidates"]) == 2
+    assert [x["number"] for x in data["candidates"]] == ["A", "B"]
+    assert all("available" not in x for x in data["candidates"])
+    assert "_truth" not in str(data)
+
+
+@pytest.mark.parametrize("budget", [64, 128, 256, 512])
+def test_d_wire_respects_field_allocations(budget):
+    source = oracle_intent()
+    _, one_bits, _, _ = one_way_wire(source, budget)
+    coarse, coarse_bits, _, _ = coarse_wire(source, budget)
+    _, detail_bits, _, _ = detail_wire(source, budget, coarse)
+    assert one_bits <= budget
+    assert coarse_bits <= budget // 4
+    assert detail_bits + 4 <= budget * 3 // 4
+    assert coarse_bits + detail_bits + 4 <= budget

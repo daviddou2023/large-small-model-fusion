@@ -2,7 +2,7 @@
 
 ## 新增语义巡检场景（进行中）
 
-16×16 工业园应急巡检的设计、门槛及统计口径见 [DESIGN.md](DESIGN.md)，环境现状见 [ENVIRONMENT.md](ENVIRONMENT.md)，阶段结果见 [REPORT.md](REPORT.md)。新代码在 `semantic/`，新结果在 `results/semantic/`；原有 8×8 对照工程与结果保留。阶段 A 已完成，阶段 B 正在做执行器接口校验，阶段 C–E 尚未运行。
+16×16 工业园应急巡检的设计、门槛及统计口径见 [DESIGN.md](DESIGN.md)，环境现状见 [ENVIRONMENT.md](ENVIRONMENT.md)，阶段结果见 [REPORT.md](REPORT.md)。新代码在 `semantic/`，新结果在 `results/semantic/`；原有 8×8 对照工程与结果保留。阶段 A、B1–B3、C 已完成；D 已有探索数据，但实现未满足实验定义，需修正并重跑；E 尚未运行。
 
 ```bash
 .venv/bin/python -m pytest -q tests/test_semantic.py
@@ -11,6 +11,19 @@
 ```
 
 阶段 B 默认要求 CUDA；`--device cpu` 仅供接口诊断，不能替代指定的 GPU 实验。
+
+本轮 B1–B3 与 C 的命令：
+
+```bash
+.venv/bin/python -m semantic.diagnose_b1
+.venv/bin/python -m semantic.stage_b2 --seed 5100 --count 10 --output results/semantic/stage_b2_dev
+.venv/bin/python -m semantic.stage_b2 --seed 7000 --count 50 --output results/semantic/stage_b3_v2_15b
+.venv/bin/python -m semantic.stage_b2 --model models/Qwen3-4B-Instruct-2507 --label 4B --seed 7000 --count 50 --output results/semantic/stage_b3_v2_4b
+MPLCONFIGDIR=/tmp/mpl-lsfusion .venv/bin/python -m semantic.summarize_b3
+.venv/bin/python -m semantic.stage_c --seed 7000 --count 50 --output results/semantic/stage_c
+```
+
+B3 五个规模的实际路径与结果见 `results/semantic/stage_b3_v2/scale.csv`。B4 未触发。阶段 D 的数据仅供探索，不可用于协同净收益结论；E 待运行。阶段 C 的禁飞区 IoU 约 0.515，相关限制见 `REPORT.md`。
 
 本项目按 `Codex跨机研究交接.md` 的边界，用 8×8 栅格、3 架无人机和部分观测任务，检验 Qwen2.5-1.5B-Instruct 与 Qwen2.5-7B-Instruct 的任务分配建议。链路模型是干扰影响的分段抽象，不是物理层仿真。能量单位是每次移动扣 1 的抽象预算，不代表实际无人机功耗。
 

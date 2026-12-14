@@ -49,6 +49,28 @@ class Model:
                 "latency_s": elapsed, "input_tokens": int(x.input_ids.shape[-1]),
                 "output_tokens": int(y.shape[-1] - x.input_ids.shape[-1])}
 
+    def choose_ab(self, system, user):
+        """One-token constrained decoding: mask vocabulary to the A/B token IDs."""
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        prompt = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        x = self.tokenizer(prompt, return_tensors="pt").to(self.device)
+        ids = {letter: self.tokenizer.encode(letter, add_special_tokens=False) for letter in "AB"}
+        if any(len(v) != 1 for v in ids.values()):
+            raise RuntimeError(f"A/B are not single tokens: {ids}")
+        if self.device == "cuda":
+            self.torch.cuda.synchronize()
+        started = time.perf_counter()
+        with self.torch.inference_mode():
+            logits = self.model(**x).logits[0, -1]
+        if self.device == "cuda":
+            self.torch.cuda.synchronize()
+        scores = {letter: float(logits[value[0]]) for letter, value in ids.items()}
+        choice = max("AB", key=lambda letter: scores[letter])
+        return {"input": messages, "raw": choice, "parsed": choice,
+                "logits_ab": scores, "token_ids_ab": ids,
+                "latency_s": time.perf_counter() - started,
+                "input_tokens": int(x.input_ids.shape[-1]), "output_tokens": 1}
+
 
 SLM_SYSTEM = ("You are an onboard executor. Select one of five numbered candidate actions. "
               "A candidate with available=false is occupied, completed, or unreachable; never select it. "
