@@ -1,5 +1,17 @@
 # 大小模型混合决策最小原型
 
+## 新增语义巡检场景（进行中）
+
+16×16 工业园应急巡检的设计、门槛及统计口径见 [DESIGN.md](DESIGN.md)，环境现状见 [ENVIRONMENT.md](ENVIRONMENT.md)，阶段结果见 [REPORT.md](REPORT.md)。新代码在 `semantic/`，新结果在 `results/semantic/`；原有 8×8 对照工程与结果保留。阶段 A 已完成，阶段 B 正在做执行器接口校验，阶段 C–E 尚未运行。
+
+```bash
+.venv/bin/python -m pytest -q tests/test_semantic.py
+.venv/bin/python -m semantic.stage_a --inspection-steps 12 --seed 7000 --count 50 --output results/semantic/stage_a_v2
+.venv/bin/python -m semantic.stage_b --seed 7000 --count 50 --output results/semantic/stage_b
+```
+
+阶段 B 默认要求 CUDA；`--device cpu` 仅供接口诊断，不能替代指定的 GPU 实验。
+
 本项目按 `Codex跨机研究交接.md` 的边界，用 8×8 栅格、3 架无人机和部分观测任务，检验 Qwen2.5-1.5B-Instruct 与 Qwen2.5-7B-Instruct 的任务分配建议。链路模型是干扰影响的分段抽象，不是物理层仿真。能量单位是每次移动扣 1 的抽象预算，不代表实际无人机功耗。
 
 ## 环境
